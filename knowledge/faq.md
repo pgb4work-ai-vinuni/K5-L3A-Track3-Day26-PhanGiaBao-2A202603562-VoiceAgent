@@ -39,7 +39,7 @@ Số liệu hoặc transcript bịa đặt bị 0 điểm ở tất cả các m�
 ## Có được chép bài hoặc knowledge base của bạn khác không?
 Được trao đổi ý tưởng và cách gỡ lỗi với nhau. Không được chép knowledge base, bộ câu hỏi đánh giá, số liệu, tài liệu hay video của người khác. Bài mẫu trong thư mục ví dụ chỉ để tham khảo, không được nộp lại.
 
-## Knowledge base cần bao nhiêu mục và viết thế nào?
+## Knowledge base hay file FAQ cần bao nhiêu mục và viết thế nào?
 Knowledge base cần tối thiểu 15 mục. Mỗi mục bắt đầu bằng một heading là câu hỏi, bên dưới là câu trả lời từ 1 đến 3 câu, mỗi mục một ý. Heading nên chứa từ người dùng hay nói, và tránh bảng hay ký hiệu vì giọng đọc rất khó nghe.
 
 ## Bộ câu hỏi đánh giá eval cần bao nhiêu câu?

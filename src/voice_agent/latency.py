@@ -45,6 +45,11 @@ class LatencyTracker:
         # Người dùng có thể ngập ngừng rồi nói tiếp: lấy lần ngừng nói cuối cùng.
         self._user_stopped_ns = ts_ns
 
+    def discard(self) -> None:
+        """Bỏ lượt đang chờ: bot sắp tự nói (vd. nhắc khi im lặng), không trả lời ai."""
+        self._user_stopped_ns = None
+        self._vad_stopped_ns = None
+
     def bot_started(self, ts_ns: int) -> dict[str, Any] | None:
         """Trả về số đo của lượt vừa xong, hoặc None nếu bot tự nói (câu chào, nhắc im lặng)."""
         user_ns, vad_ns, stop_secs = (
@@ -123,6 +128,7 @@ def load_latency_records(path: Path) -> SessionLatency:
     """Đọc một transcript JSONL; bỏ qua dòng hỏng thay vì crash."""
     config: dict[str, Any] = {}
     records: list[dict[str, Any]] = []
+    after_idle_prompt = False
     for line in path.read_text(encoding="utf-8").splitlines():
         try:
             row = json.loads(line)
@@ -130,10 +136,19 @@ def load_latency_records(path: Path) -> SessionLatency:
             continue
         if not isinstance(row, dict):
             continue
-        if row.get("role") == "config":
+        role = row.get("role")
+        if role == "config":
             config = {k: v for k, v in row.items() if k not in ("ts", "session", "role", "text")}
-        elif row.get("role") == "latency":
-            records.append(row)
+        elif role == "latency":
+            # Transcript cũ (trước khi có discard): lượt ngay sau câu nhắc im lặng là bot tự nói,
+            # không phải trả lời người dùng → không tính.
+            if not after_idle_prompt:
+                records.append(row)
+            after_idle_prompt = False
+        elif role == "user":
+            after_idle_prompt = False
+        elif role == "assistant" and row.get("idle"):
+            after_idle_prompt = True
     return SessionLatency(path=path, config=config, records=records)
 
 

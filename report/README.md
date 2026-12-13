@@ -11,7 +11,7 @@
 Dài 1–2 phút, có đủ: một câu trả lời đúng, một câu ngoài phạm vi bị từ chối, một lần ngắt lời bot.
 Đặt quyền *Bất kỳ ai có đường liên kết đều xem được*.
 
-Link video: <dán link Google Drive vào đây>
+Link video: https://drive.google.com/file/d/1Gv3cJT0OHlR0DnEeqAkL9x2Nca8QoM9Q/view?usp=sharing
 
 ## Bài nâng cao đã làm
 
@@ -24,6 +24,6 @@ Link video: <dán link Google Drive vào đây>
 
 | Công cụ | Dùng cho phần nào |
 | --- | --- |
-| Claude (Anthropic) | Đọc hướng dẫn và lập kế hoạch; hướng dẫn cấu hình `.env` với OpenRouter + Deepgram + Cartesia; viết code và test bài nâng cao C (`latency.py`, lệnh `voice-agent latency`) và D (`idle.py`, `USER_IDLE_TIMEOUT`); soạn các phần mô tả trong `ARCHITECTURE.md`; soạn `knowledge/faq.md` (từ tài liệu đề bài) và `eval/questions.json` |
+| Claude (Anthropic) | Đọc hướng dẫn và lập kế hoạch; hướng dẫn cấu hình `.env` với OpenRouter + Deepgram + Cartesia; viết code và test bài nâng cao C (`latency.py`, lệnh `voice-agent latency`) và D (`idle.py`, `USER_IDLE_TIMEOUT`); soạn các phần mô tả trong `ARCHITECTURE.md`; soạn `knowledge/faq.md` (từ tài liệu đề bài) và `eval/questions.json`; đọc transcript tôi đo để điền bảng tuning, `docs/EVALUATION.md` và phân tích lỗi; sửa prompt/tool sau khi phát hiện lỗi grounding; ghi query của tool vào transcript |
 
 Số liệu latency, transcript và kết quả đánh giá bằng giọng nói do tôi tự đo khi chạy thật.

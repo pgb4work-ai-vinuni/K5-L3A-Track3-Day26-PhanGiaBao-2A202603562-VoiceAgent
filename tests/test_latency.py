@@ -142,3 +142,26 @@ async def test_observer_reacts_to_pipecat_frames():
     await observer.on_push_frame(push(UserStoppedSpeakingFrame(), 1 * S + S // 5))
     await observer.on_push_frame(push(BotStartedSpeakingFrame(), 2 * S))
     assert got == [{"turn": 1, "latency_s": 0.8, "perceived_s": 1.2, "vad_stop_secs": 0.2}]
+
+
+def test_discard_drops_pending_turn_before_idle_prompt():
+    """Người dùng nói nhưng STT không ra chữ → bot im; câu nhắc im lặng sau đó không phải 1 lượt."""
+    t = LatencyTracker()
+    t.vad_stopped(1 * S, 0.2)
+    t.user_stopped(1 * S)
+    t.discard()
+    assert t.bot_started(16 * S) is None
+
+
+def test_loader_skips_latency_right_after_idle_prompt(tmp_path):
+    log = tmp_path / "transcript-old.jsonl"
+    _write_log(
+        log,
+        [
+            {"role": "assistant", "text": "Bạn còn câu hỏi nào không?", "idle": "prompt"},
+            {"role": "latency", "text": "15s", "turn": 1, "latency_s": 15.2},
+            {"role": "user", "text": "cho mình hỏi"},
+            {"role": "latency", "text": "1.8s", "turn": 2, "latency_s": 1.8},
+        ],
+    )
+    assert load_latency_records(log).values("latency_s") == [1.8]

@@ -91,3 +91,27 @@ def test_system_prompt_enforces_voice_and_grounding(base_env):
     assert "Mai" in prompt
     assert SEARCH_KNOWLEDGE in prompt
     assert "markdown" in prompt
+
+
+async def test_tool_handler_reports_result_for_transcript(base_env):
+    from voice_agent.knowledge import KnowledgeBase
+
+    cfg = load_config(base_env)
+    kb = KnowledgeBase.from_file(cfg.knowledge_path)
+    seen = []
+
+    class Params:
+        arguments = {"query": "giá vàng hôm nay"}
+
+        @staticmethod
+        async def result_callback(result):
+            pass
+
+    await make_knowledge_handler(kb, cfg, seen.append)(Params())
+    assert seen and seen[0]["found"] is False and seen[0]["query"] == "giá vàng hôm nay"
+
+
+def test_system_prompt_forbids_answering_without_tool_and_padding_query(base_env):
+    prompt = build_system_prompt(load_config(base_env))
+    assert "kể cả khi câu nghe lạ" in prompt
+    assert "không thêm tên trợ lý, tên lab" in prompt

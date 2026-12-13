@@ -50,7 +50,19 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: A
     stt = build_stt(cfg)
     llm = build_llm(cfg, build_system_prompt(cfg))
     tts = build_tts(cfg)
-    llm.register_function(SEARCH_KNOWLEDGE, make_knowledge_handler(kb, cfg))
+
+    def on_tool_result(result: dict) -> None:
+        # Ghi query LLM gửi cho tool + mục tìm được: biết lỗi do STT, LLM viết lại query hay KB.
+        top = result["results"][0] if result["results"] else None
+        transcript.write(
+            "tool",
+            result.get("query", ""),
+            found=result["found"],
+            top_question=top["question"] if top else None,
+            top_score=top["score"] if top else None,
+        )
+
+    llm.register_function(SEARCH_KNOWLEDGE, make_knowledge_handler(kb, cfg, on_tool_result))
 
     context = LLMContext(tools=ToolsSchema(standard_tools=[knowledge_tool_schema()]))
     user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
@@ -80,12 +92,13 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: A
         logger.info("Latency turn {}: {}", record["turn"], record)
         transcript.write("latency", f"{record['latency_s']:.3f}s", **record)
 
+    latency_observer = make_latency_observer(on_latency)
     worker = PipelineWorker(
         pipeline,
         # enable_metrics: log TTFB/processing time của STT, LLM, TTS -> dùng cho bảng latency.
         params=PipelineParams(enable_metrics=True, enable_usage_metrics=True),
         # Ghi latency từng lượt vào transcript (bài nâng cao C): voice-agent latency.
-        observers=[make_latency_observer(on_latency)],
+        observers=[latency_observer],
     )
     runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
     await runner.add_workers(worker)
@@ -105,6 +118,8 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: A
         action = idle_policy.on_idle()
         text = idle_message(action, cfg.language)
         logger.info("User idle {}s -> {}", cfg.user_idle_timeout, action.value)
+        # Bot sắp tự nói: không được tính như latency trả lời người dùng.
+        latency_observer.tracker.discard()
         context.add_message({"role": "assistant", "content": text})
         transcript.write("assistant", text, idle=action.value)
         frames = [TTSSpeakFrame(text)]

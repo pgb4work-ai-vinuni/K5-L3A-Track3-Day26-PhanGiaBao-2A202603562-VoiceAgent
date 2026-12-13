@@ -6,6 +6,7 @@ cho Pipecat (``knowledge_tool_schema`` + ``make_knowledge_handler``) chỉ là l
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from loguru import logger
@@ -41,17 +42,28 @@ def knowledge_tool_schema():
         properties={
             "query": {
                 "type": "string",
-                "description": "Câu hỏi của người dùng, viết lại ngắn gọn, đủ từ khoá.",
+                "description": (
+                    "Từ khoá chính trong câu người dùng, giữ nguyên cách nói của họ. "
+                    "Không thêm từ không có trong câu (tên trợ lý, tên lab, chủ đề chung)."
+                ),
             }
         },
         required=["query"],
     )
 
 
-def make_knowledge_handler(kb: KnowledgeBase, cfg: AgentConfig):
+def make_knowledge_handler(
+    kb: KnowledgeBase,
+    cfg: AgentConfig,
+    on_result: Callable[[dict[str, Any]], None] | None = None,
+):
+    """``on_result`` (tuỳ chọn) nhận kết quả mỗi lần gọi tool, vd. để ghi vào transcript."""
+
     async def handler(params) -> None:
         query = str(params.arguments.get("query", ""))
         result = search_knowledge(kb, cfg, query)
+        if on_result:
+            on_result(result)
         logger.info(
             "tool={} query={!r} found={} top_score={}",
             SEARCH_KNOWLEDGE,
