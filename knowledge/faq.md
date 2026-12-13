@@ -30,7 +30,7 @@ Bonus tối đa 10 điểm, nhưng tổng điểm sau khi cộng không vượt 
 ## Lỡ commit API key lên GitHub thì phải làm gì?
 Phải thu hồi key đó ngay trên trang của nhà cung cấp, vì chỉ xoá commit là chưa đủ. Commit API key hoặc file env bị 0 điểm mục chất lượng repo. API key chỉ được để trong file env, và file này không được commit.
 
-## Có được dùng AI như ChatGPT hay Claude để làm bài không?
+## Có được dùng AI như ChatGPT, chat GPT hay Claude để làm bài không?
 Được dùng công cụ AI để viết code và tài liệu, nhưng phải khai báo đã dùng công cụ nào cho phần nào trong báo cáo. Bạn phải giải thích được mọi phần mình nộp. Số liệu độ trễ, transcript và kết quả đánh giá phải đo thật, không được để AI tạo ra.
 
 ## Bịa số liệu hoặc transcript bị phạt thế nào?

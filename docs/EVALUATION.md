@@ -10,11 +10,12 @@ Hỏi bằng **giọng nói** toàn bộ câu trong `eval/questions.json` (cấu
 Dán kết quả dòng cuối của `voice-agent eval`:
 
 ```text
-Retrieval accuracy: 100% (19/19)
+Retrieval accuracy: 100% (20/20)
 ```
 
-15 câu trong phạm vi (diễn đạt khác heading: văn nói, không dấu, từ đồng nghĩa) và 4 câu ngoài
-phạm vi. Câu khó nhất: "file faq cần tối thiểu mấy mục" (điểm 0.21, sát ngưỡng `KB_MIN_SCORE=0.2`,
+16 câu trong phạm vi (diễn đạt khác heading: văn nói, không dấu, từ đồng nghĩa) và 4 câu ngoài
+phạm vi. Câu "có được xài chat GPT không" được thêm sau phiên giọng nói đầu tiên, khi Deepgram tách
+"ChatGPT" thành "chat GPT" làm retrieval trả `found=false` (xem mục 4). Câu khó nhất: "file faq cần tối thiểu mấy mục" (điểm 0.21, sát ngưỡng `KB_MIN_SCORE=0.2`,
 vì người dùng nói "file faq" còn heading dùng "knowledge base") và "được làm nhóm mấy người" (0.24).
 
 ## 2. Kết quả bằng giọng nói

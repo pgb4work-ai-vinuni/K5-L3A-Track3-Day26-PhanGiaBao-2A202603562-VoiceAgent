@@ -56,7 +56,7 @@ lịch sự và gợi ý các chủ đề trên.
 | LLM | `openai/gpt-4.1-mini` qua OpenRouter | `LLM_BASE_URL=https://openrouter.ai/api/v1`, `temperature=0.3`, `max_tokens=300` | Hỗ trợ function calling (bắt buộc để gọi `search_knowledge`), model nhỏ nên token đầu nhanh |
 | TTS | Cartesia (model mặc định của Pipecat) | `TTS_PROVIDER=cartesia`, `TTS_VOICE=<UUID giọng tiếng Việt>` | OpenRouter không có API TTS; Cartesia là provider TTS thứ hai starter hỗ trợ sẵn, có giọng tiếng Việt |
 | VAD / turn-taking | Silero VAD + smart-turn của Pipecat | `VAD_STOP_SECS`, `VAD_CONFIDENCE=0.7`, `ALLOW_INTERRUPTIONS=true`, `USER_IDLE_TIMEOUT` | TODO: giá trị `VAD_STOP_SECS` chốt sau mục 4 và lý do |
-| Knowledge base | 20 mục, viết lại từ tài liệu đề bài lab Day 26 | `KB_TOP_K=3`, `KB_MIN_SCORE=0.2` | Mặc định đạt 100% (19/19) trên `eval/questions.json`; 4 câu ngoài phạm vi đều có điểm 0, nên ngưỡng 0.2 tách rõ trong/ngoài phạm vi. Điểm thấp nhất của câu trong phạm vi là 0.21 nên không tăng ngưỡng |
+| Knowledge base | 20 mục, viết lại từ tài liệu đề bài lab Day 26 | `KB_TOP_K=3`, `KB_MIN_SCORE=0.2` | Mặc định đạt 100% (20/20) trên `eval/questions.json`; 4 câu ngoài phạm vi đều có điểm 0, nên ngưỡng 0.2 tách rõ trong/ngoài phạm vi. Điểm thấp nhất của câu trong phạm vi là 0.21 nên không tăng ngưỡng |
 
 Ghi chú: `TTS_SPEED` và `TTS_INSTRUCTIONS` chỉ có tác dụng với TTS OpenAI; `services.py` không
 truyền hai biến này sang Cartesia.
@@ -110,7 +110,7 @@ dưới đây dùng `perceived_s`; chưa gồm trễ mạng WebRTC tới loa.
 
 | # | Thay đổi so với baseline | Latency TB (s) | Số lần bị cắt lời | Đúng / tổng | Nhận xét |
 | --- | --- | ---: | ---: | ---: | --- |
-| 0 | Baseline (`.env.example`) | TODO | TODO | TODO | TODO |
+| 0 | Baseline: `VAD_STOP_SECS=0.2`, `LLM_MAX_TOKENS=300`, STT `nova-3` (phiên `b779fb35`) | 4.30 (p50 2.60, p90 11.21) | 0 | 2/5 | Câu đầu 11.2 s do khởi động lạnh, các câu sau 1.9–2.9 s. Sai 3 câu: 2 do STT ("hết hạn nộp" → "hết nhỏ một", "repo" → "Trời nói" nên bot hỏi lại), 1 do retrieval ("chat GPT" tách chữ, đã sửa heading sau phiên này) |
 | 1 | TODO | TODO | TODO | TODO | TODO |
 | 2 | TODO | TODO | TODO | TODO | TODO |
 | 3 | TODO | TODO | TODO | TODO | TODO |
