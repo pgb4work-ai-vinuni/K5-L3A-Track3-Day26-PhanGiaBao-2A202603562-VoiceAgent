@@ -1,4 +1,4 @@
-"""CLI: voice-agent {check, ask, eval, run, submission-check}."""
+"""CLI: voice-agent {check, ask, eval, run, latency, submission-check}."""
 
 from __future__ import annotations
 
@@ -11,9 +11,11 @@ import sys
 from .config import PROJECT_ROOT, ConfigError, load_config
 from .evaluation import accuracy, load_cases, run_eval
 from .knowledge import KnowledgeBase
+from .latency import expand_paths, load_latency_records, summarize
 from .tools import search_knowledge
 
 EVAL_PATH = PROJECT_ROOT / "eval" / "questions.json"
+DEFAULT_TRANSCRIPTS = str(PROJECT_ROOT / "logs" / "transcript-*.jsonl")
 
 # Ngưỡng của checklist nộp bài (xem README, mục "Nộp bài").
 MIN_KB_ENTRIES = 15
@@ -129,6 +131,47 @@ def cmd_run(args: argparse.Namespace) -> int:
     return subprocess.call(cmd, env=os.environ.copy())
 
 
+def _fmt_summary(label: str, values: list[float]) -> str:
+    stats = summarize(values)
+    if stats is None:
+        return f"{label}: chưa có số đo"
+    return (
+        f"{label}: n={stats.count}  TB={stats.mean:.2f}s  p50={stats.p50:.2f}s  "
+        f"p90={stats.p90:.2f}s  min={stats.minimum:.2f}s  max={stats.maximum:.2f}s"
+    )
+
+
+def cmd_latency(args: argparse.Namespace) -> int:
+    """In latency trung bình / p90 theo từng phiên và gộp tất cả (bài nâng cao C)."""
+    paths = expand_paths(args.paths or [DEFAULT_TRANSCRIPTS])
+    if not paths:
+        print("Không tìm thấy transcript. Chạy voice-agent run và hỏi vài câu trước.")
+        return 1
+    all_latency: list[float] = []
+    all_perceived: list[float] = []
+    for path in paths:
+        session = load_latency_records(path)
+        if not session.records:
+            continue
+        latency, perceived = session.values("latency_s"), session.values("perceived_s")
+        all_latency += latency
+        all_perceived += perceived
+        cfg = session.config
+        print(f"\n{path.name}")
+        if cfg:
+            print(f"  cấu hình: llm={cfg.get('llm', '?')} | {cfg.get('vad', '?')}")
+            print(f"            stt={cfg.get('stt', '?')} | tts={cfg.get('tts', '?')}")
+        print("  " + _fmt_summary("ngừng nói → bot nói (perceived)", perceived))
+        print("  " + _fmt_summary("hết lượt → bot nói (pipeline) ", latency))
+    if not all_latency:
+        print("Các transcript chưa có dòng latency (phiên cũ trước khi có observer?).")
+        return 1
+    print("\nTổng hợp tất cả phiên")
+    print("  " + _fmt_summary("ngừng nói → bot nói (perceived)", all_perceived))
+    print("  " + _fmt_summary("hết lượt → bot nói (pipeline) ", all_latency))
+    return 0
+
+
 def has_video_link(text: str) -> bool:
     """Có link file Google Drive không (chỉ kiểm tra dạng link, không kiểm tra quyền xem)."""
     return DRIVE_FILE_LINK.search(text) is not None
@@ -218,6 +261,10 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--host", default="localhost")
     run.add_argument("--port", type=int, default=7860)
     run.set_defaults(func=cmd_run)
+
+    lat = sub.add_parser("latency", help="Latency TB và p90 từ logs/transcript-*.jsonl")
+    lat.add_argument("paths", nargs="*", help="File hoặc glob; mặc định logs/transcript-*.jsonl")
+    lat.set_defaults(func=cmd_latency)
 
     sub.add_parser("submission-check", help="Checklist trước khi nộp bài").set_defaults(
         func=cmd_submission_check

@@ -69,6 +69,8 @@ class AgentConfig:
     vad_stop_secs: float = 0.2
     vad_confidence: float = 0.7
     allow_interruptions: bool = True
+    # Giây im lặng trước khi bot hỏi lại; 0 = tắt (bài nâng cao D).
+    user_idle_timeout: float = 0.0
 
     api_keys: Mapping[str, str] = field(default_factory=dict, repr=False)
 
@@ -98,6 +100,7 @@ class AgentConfig:
         _check_range(errors, "VAD_CONFIDENCE", self.vad_confidence, 0.0, 1.0)
         _check_range(errors, "KB_TOP_K", self.kb_top_k, 1, 20)
         _check_range(errors, "KB_MIN_SCORE", self.kb_min_score, 0.0, 1.0)
+        _check_range(errors, "USER_IDLE_TIMEOUT", self.user_idle_timeout, 0.0, 600.0)
 
         if not self.agent_name.strip():
             errors.append("AGENT_NAME không được để trống")
@@ -127,11 +130,23 @@ class AgentConfig:
             f"voice={self.tts_voice} speed={self.tts_speed}",
             "vad": f"stop_secs={self.vad_stop_secs}, confidence={self.vad_confidence}",
             "interruptions": str(self.allow_interruptions),
+            "idle timeout": f"{self.user_idle_timeout}s"
+            + (" (tắt)" if not self.user_idle_timeout else ""),
             **{
                 API_KEY_ENV[p]: mask_secret(self.api_key(p))
                 for p in sorted(self.required_providers())
             },
         }
+
+    def public_summary(self) -> dict[str, str]:
+        """Như ``summary`` nhưng bỏ hẳn API key và đường dẫn tuyệt đối — để ghi vào transcript."""
+        hidden = set(API_KEY_ENV.values())
+        data = {k: v for k, v in self.summary().items() if k not in hidden}
+        try:
+            data["knowledge"] = self.knowledge_path.relative_to(PROJECT_ROOT).as_posix()
+        except ValueError:
+            data["knowledge"] = self.knowledge_path.name
+        return data
 
 
 # ---------------------------------------------------------------------- loading
@@ -174,6 +189,9 @@ def load_config(env: Mapping[str, str] | None = None) -> AgentConfig:
         vad_stop_secs=_parse(errors, "VAD_STOP_SECS", get("VAD_STOP_SECS", "0.2"), float),
         vad_confidence=_parse(errors, "VAD_CONFIDENCE", get("VAD_CONFIDENCE", "0.7"), float),
         allow_interruptions=_parse_bool(errors, "ALLOW_INTERRUPTIONS", get("ALLOW_INTERRUPTIONS")),
+        user_idle_timeout=_parse(
+            errors, "USER_IDLE_TIMEOUT", get("USER_IDLE_TIMEOUT", "0") or "0", float
+        ),
         api_keys={p: get(name) for p, name in API_KEY_ENV.items()},
     )
     if errors:

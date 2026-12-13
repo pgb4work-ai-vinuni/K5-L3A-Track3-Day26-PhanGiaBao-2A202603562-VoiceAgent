@@ -15,7 +15,7 @@ import uuid
 
 from loguru import logger
 from pipecat.adapters.llm.schemas.tools_schema import ToolsSchema
-from pipecat.frames.frames import LLMRunFrame, TTSSpeakFrame
+from pipecat.frames.frames import EndFrame, LLMRunFrame, TTSSpeakFrame
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
 from pipecat.processors.aggregators.llm_context import LLMContext
@@ -30,7 +30,9 @@ from pipecat.turns.user_mute.always_user_mute_strategy import AlwaysUserMuteStra
 from pipecat.workers.runner import WorkerRunner
 
 from .config import AgentConfig, load_config
+from .idle import IdleAction, IdlePolicy, idle_message
 from .knowledge import KnowledgeBase
+from .latency import make_latency_observer
 from .prompts import build_system_prompt
 from .services import build_llm, build_stt, build_tts, build_vad
 from .tools import SEARCH_KNOWLEDGE, knowledge_tool_schema, make_knowledge_handler
@@ -42,6 +44,8 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: A
     transcript = TranscriptLogger(session_id)
     kb = KnowledgeBase.from_file(cfg.knowledge_path)
     logger.info("Session {} | KB {} mục | {}", session_id, len(kb), cfg.summary())
+    # Ghi cấu hình (không có key) vào đầu transcript để biết phiên này thuộc cấu hình tuning nào.
+    transcript.write("config", "session_start", **cfg.public_summary())
 
     stt = build_stt(cfg)
     llm = build_llm(cfg, build_system_prompt(cfg))
@@ -55,6 +59,8 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: A
             vad_analyzer=build_vad(cfg),
             # Không cho chen ngang: tắt mic phía agent trong lúc bot đang nói.
             user_mute_strategies=[] if cfg.allow_interruptions else [AlwaysUserMuteStrategy()],
+            # 0 = tắt. Sau N giây im lặng, aggregator bắn sự kiện on_user_turn_idle.
+            user_idle_timeout=cfg.user_idle_timeout,
         ),
     )
 
@@ -70,17 +76,42 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: A
         ]
     )
 
+    def on_latency(record: dict) -> None:
+        logger.info("Latency turn {}: {}", record["turn"], record)
+        transcript.write("latency", f"{record['latency_s']:.3f}s", **record)
+
     worker = PipelineWorker(
         pipeline,
         # enable_metrics: log TTFB/processing time của STT, LLM, TTS -> dùng cho bảng latency.
         params=PipelineParams(enable_metrics=True, enable_usage_metrics=True),
+        # Ghi latency từng lượt vào transcript (bài nâng cao C): voice-agent latency.
+        observers=[make_latency_observer(on_latency)],
     )
     runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
     await runner.add_workers(worker)
 
+    idle_policy = IdlePolicy(max_prompts=1)
+
+    @user_aggregator.event_handler("on_user_turn_started")
+    async def on_user_turn_started(aggregator, strategy):
+        idle_policy.on_user_activity()
+
     @user_aggregator.event_handler("on_user_turn_stopped")
     async def on_user_turn_stopped(aggregator, strategy, message):
         transcript.write("user", message.content)
+
+    @user_aggregator.event_handler("on_user_turn_idle")
+    async def on_user_turn_idle(aggregator):
+        action = idle_policy.on_idle()
+        text = idle_message(action, cfg.language)
+        logger.info("User idle {}s -> {}", cfg.user_idle_timeout, action.value)
+        context.add_message({"role": "assistant", "content": text})
+        transcript.write("assistant", text, idle=action.value)
+        frames = [TTSSpeakFrame(text)]
+        if action is IdleAction.END:
+            # EndFrame đi sau câu chào: pipeline phát hết câu rồi mới đóng.
+            frames.append(EndFrame())
+        await worker.queue_frames(frames)
 
     @assistant_aggregator.event_handler("on_assistant_turn_stopped")
     async def on_assistant_turn_stopped(aggregator, message):

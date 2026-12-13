@@ -127,7 +127,11 @@ Lệnh offline hữu ích (không cần mic, không gọi API):
 ```bash
 voice-agent ask "độ trễ là gì"     # xem tool search_knowledge trả gì
 voice-agent eval                   # retrieval accuracy trên eval/questions.json
+voice-agent latency                # latency TB và p90 từng phiên, đọc từ logs/transcript-*.jsonl
 ```
+
+Mỗi lượt hỏi đáp, observer trong `src/voice_agent/latency.py` ghi một dòng `latency` vào
+transcript; dòng `config` đầu phiên ghi cấu hình (không có key) để biết phiên thuộc cấu hình nào.
 
 ## 3. Tuỳ chỉnh bằng `.env`
 
@@ -139,6 +143,7 @@ voice-agent eval                   # retrieval accuracy trên eval/questions.jso
 | STT | `STT_PROVIDER` (`openai`/`deepgram`), `STT_MODEL` | Nhận dạng giọng nói |
 | TTS | `TTS_PROVIDER` (`openai`/`cartesia`), `TTS_MODEL`, `TTS_VOICE`, `TTS_SPEED`, `TTS_INSTRUCTIONS` | Giọng đọc |
 | Turn-taking | `VAD_STOP_SECS`, `VAD_CONFIDENCE`, `ALLOW_INTERRUPTIONS` | Khi nào coi là nói xong, có cho ngắt lời không |
+| Im lặng | `USER_IDLE_TIMEOUT` | Sau N giây im lặng: hỏi lại, lần hai chào và kết thúc. `0` = tắt |
 
 Cách chỉnh từng tham số và trade-off: [`docs/02-tuning.md`](docs/02-tuning.md).
 Mọi giá trị được kiểm tra khi khởi động; sai sẽ báo lỗi rõ ràng thay vì chạy lỗi giữa chừng.
@@ -154,7 +159,9 @@ src/voice_agent/
 ├── services.py    # factory STT / LLM / TTS / VAD theo provider
 ├── bot.py         # pipeline Pipecat + transcript
 ├── evaluation.py  # đánh giá retrieval offline
-└── cli.py         # voice-agent check | ask | eval | run | submission-check
+├── latency.py     # observer đo latency từng lượt + thống kê (nâng cao C)
+├── idle.py        # xử lý người dùng im lặng (nâng cao D)
+└── cli.py         # voice-agent check | ask | eval | run | latency | submission-check
 knowledge/faq.md   # tài liệu — bạn thay bằng domain của mình
 eval/questions.json
 ARCHITECTURE.md    # bạn hoàn thiện
